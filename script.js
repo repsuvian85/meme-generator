@@ -1,8 +1,6 @@
 // Get DOM elements
 const imageInput = document.getElementById('imageInput');
 const textContentInput = document.getElementById('textContent');
-const textSizeSlider = document.getElementById('textSize');
-const textSizeValue = document.getElementById('textSizeValue');
 const textColorPicker = document.getElementById('textColor');
 const textColorHex = document.getElementById('textColorHex');
 const borderColorPicker = document.getElementById('borderColor');
@@ -12,19 +10,22 @@ const downloadBtn = document.getElementById('downloadBtn');
 const canvas = document.getElementById('memeCanvas');
 const ctx = canvas.getContext('2d');
 const placeholder = document.getElementById('placeholder');
-const uploadArea = document.getElementById('uploadArea');
 const templateGallery = document.getElementById('templateGallery');
 const textBoxesList = document.getElementById('textBoxesList');
+
+// Default text size
+const DEFAULT_TEXT_SIZE = 150;
 
 // State
 let currentImage = null;
 let textBoxes = [];
 let nextTextBoxId = 0;
-
-// Upload area click handler
-uploadArea.addEventListener('click', () => {
-    imageInput.click();
-});
+let selectedTextBox = null;
+let isDragging = false;
+let isResizing = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let resizeStartSize = 0;
 
 // Image loading
 imageInput.addEventListener('change', (e) => {
@@ -37,38 +38,6 @@ imageInput.addEventListener('change', (e) => {
         loadImage(file);
     } else {
         alert('Please select a valid image file.');
-    }
-});
-
-// Drag and drop functionality for upload area
-uploadArea.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    uploadArea.style.borderColor = '#ff6b6b';
-    uploadArea.style.backgroundColor = 'rgba(255, 107, 107, 0.1)';
-});
-
-uploadArea.addEventListener('dragleave', (e) => {
-    e.preventDefault();
-    uploadArea.style.borderColor = '';
-    uploadArea.style.backgroundColor = '';
-});
-
-uploadArea.addEventListener('drop', (e) => {
-    e.preventDefault();
-    uploadArea.style.borderColor = '';
-    uploadArea.style.backgroundColor = '';
-    
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) {
-        document.querySelectorAll('.template-item').forEach(item => {
-            item.classList.remove('active');
-        });
-        loadImage(file);
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(file);
-        imageInput.files = dataTransfer.files;
-    } else {
-        alert('Please drop a valid image file.');
     }
 });
 
@@ -163,15 +132,63 @@ function loadTemplates() {
             loadImage(templatePath);
         });
     });
+    
+    // Add upload card
+    createUploadCard();
+}
+
+// Create upload card
+function createUploadCard() {
+    const uploadCard = document.createElement('div');
+    uploadCard.className = 'template-item upload-card';
+    
+    const plusIcon = document.createElement('div');
+    plusIcon.className = 'upload-plus-icon';
+    plusIcon.textContent = '+';
+    
+    uploadCard.appendChild(plusIcon);
+    templateGallery.appendChild(uploadCard);
+    
+    // Click handler
+    uploadCard.addEventListener('click', () => {
+        imageInput.click();
+    });
+    
+    // Drag and drop handlers
+    uploadCard.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadCard.style.borderColor = '#ff6b6b';
+        uploadCard.style.backgroundColor = 'rgba(255, 107, 107, 0.1)';
+    });
+    
+    uploadCard.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        uploadCard.style.borderColor = '';
+        uploadCard.style.backgroundColor = '';
+    });
+    
+    uploadCard.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadCard.style.borderColor = '';
+        uploadCard.style.backgroundColor = '';
+        
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) {
+            document.querySelectorAll('.template-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            loadImage(file);
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(file);
+            imageInput.files = dataTransfer.files;
+        } else {
+            alert('Please drop a valid image file.');
+        }
+    });
 }
 
 // Initialize templates on page load
 loadTemplates();
-
-// Text size slider
-textSizeSlider.addEventListener('input', (e) => {
-    textSizeValue.textContent = e.target.value;
-});
 
 // Text color picker and hex input sync
 textColorPicker.addEventListener('input', (e) => {
@@ -221,10 +238,10 @@ addTextBtn.addEventListener('click', () => {
         text: text,
         x: 50, // percentage
         y: 50, // percentage
-        size: parseInt(textSizeSlider.value),
+        size: DEFAULT_TEXT_SIZE,
         textColor: textColorPicker.value,
         borderColor: borderColorPicker.value,
-        borderWidth: Math.max(3, Math.floor(parseInt(textSizeSlider.value) / 30)) // Scale border with text size
+        borderWidth: Math.max(3, Math.floor(DEFAULT_TEXT_SIZE / 30)) // Scale border with text size
     };
     
     textBoxes.push(textBox);
@@ -259,8 +276,6 @@ window.editTextBox = function(id) {
     if (!textBox) return;
     
     textContentInput.value = textBox.text;
-    textSizeSlider.value = textBox.size;
-    textSizeValue.textContent = textBox.size;
     textColorPicker.value = textBox.textColor;
     textColorHex.value = textBox.textColor.toUpperCase();
     borderColorPicker.value = textBox.borderColor;
@@ -302,8 +317,220 @@ function updateMeme() {
         
         ctx.strokeText(textBox.text, x, y);
         ctx.fillText(textBox.text, x, y);
+        
+        // Draw bounding box for selected text
+        if (selectedTextBox && selectedTextBox.id === textBox.id) {
+            drawTextBoundingBox(textBox, x, y);
+        }
     });
 }
+
+// Draw bounding box around selected text
+function drawTextBoundingBox(textBox, x, y) {
+    ctx.font = `bold ${textBox.size}px Impact, Arial Black, sans-serif`;
+    const metrics = ctx.measureText(textBox.text);
+    const textWidth = metrics.width;
+    const textHeight = textBox.size;
+    
+    const padding = 10;
+    const boxX = x - textWidth / 2 - padding;
+    const boxY = y - padding;
+    const boxWidth = textWidth + padding * 2;
+    const boxHeight = textHeight + padding * 2;
+    
+    // Draw white outline
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(boxX, boxY, boxWidth, boxHeight);
+    
+    // Draw corner handles (white dots) - much larger for easier clicking
+    const handleRadius = 18;
+    const corners = [
+        { x: boxX, y: boxY, name: 'topLeft' },
+        { x: boxX + boxWidth, y: boxY, name: 'topRight' },
+        { x: boxX, y: boxY + boxHeight, name: 'bottomLeft' },
+        { x: boxX + boxWidth, y: boxY + boxHeight, name: 'bottomRight' }
+    ];
+    
+    corners.forEach(corner => {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(corner.x, corner.y, handleRadius, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Add black outline to dots for visibility
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+    });
+    
+    // Store bounding box info for interaction
+    textBox.boundingBox = {
+        x: boxX,
+        y: boxY,
+        width: boxWidth,
+        height: boxHeight,
+        corners,
+        handleRadius
+    };
+}
+
+// Get mouse position relative to canvas
+function getCanvasMousePos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    
+    return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY
+    };
+}
+
+// Check if mouse is over text
+function getTextBoxAtPosition(x, y) {
+    for (let i = textBoxes.length - 1; i >= 0; i--) {
+        const textBox = textBoxes[i];
+        const textX = (canvas.width * textBox.x) / 100;
+        const textY = (canvas.height * textBox.y) / 100;
+        
+        ctx.font = `bold ${textBox.size}px Impact, Arial Black, sans-serif`;
+        const metrics = ctx.measureText(textBox.text);
+        const textWidth = metrics.width;
+        const textHeight = textBox.size;
+        
+        const padding = 10;
+        const boxX = textX - textWidth / 2 - padding;
+        const boxY = textY - padding;
+        const boxWidth = textWidth + padding * 2;
+        const boxHeight = textHeight + padding * 2;
+        
+        if (x >= boxX && x <= boxX + boxWidth && y >= boxY && y <= boxY + boxHeight) {
+            return textBox;
+        }
+    }
+    return null;
+}
+
+// Check if mouse is over any resize handle
+function getResizeHandleAtPosition(x, y, textBox) {
+    if (!textBox.boundingBox) return null;
+    
+    const { corners, handleRadius } = textBox.boundingBox;
+    
+    for (const corner of corners) {
+        const distance = Math.sqrt(Math.pow(x - corner.x, 2) + Math.pow(y - corner.y, 2));
+        if (distance <= handleRadius) {
+            return corner.name;
+        }
+    }
+    
+    return null;
+}
+
+// Canvas mouse move handler
+canvas.addEventListener('mousemove', (e) => {
+    if (!currentImage) return;
+    
+    const pos = getCanvasMousePos(e);
+    
+    if (isDragging && selectedTextBox) {
+        // Update text position
+        const deltaX = pos.x - dragStartX;
+        const deltaY = pos.y - dragStartY;
+        
+        selectedTextBox.x += (deltaX / canvas.width) * 100;
+        selectedTextBox.y += (deltaY / canvas.height) * 100;
+        
+        dragStartX = pos.x;
+        dragStartY = pos.y;
+        
+        updateMeme();
+        canvas.style.cursor = 'move';
+    } else if (isResizing && selectedTextBox) {
+        // Calculate distance from original position
+        const deltaX = Math.abs(pos.x - dragStartX);
+        const deltaY = Math.abs(pos.y - dragStartY);
+        const delta = Math.max(deltaX, deltaY);
+        
+        // Determine if we're increasing or decreasing size
+        // If moving away from start = increase, moving toward start = decrease
+        const direction = (pos.x < dragStartX && pos.y < dragStartY) ? -1 : 1;
+        
+        const newSize = Math.max(20, resizeStartSize + (delta * direction * 0.5));
+        
+        selectedTextBox.size = newSize;
+        selectedTextBox.borderWidth = Math.max(3, Math.floor(newSize / 30));
+        
+        updateMeme();
+        canvas.style.cursor = 'nwse-resize';
+    } else {
+        // Check for hover
+        const hoveredText = getTextBoxAtPosition(pos.x, pos.y);
+        
+        if (hoveredText) {
+            const resizeHandle = getResizeHandleAtPosition(pos.x, pos.y, hoveredText);
+            
+            if (resizeHandle) {
+                canvas.style.cursor = 'nwse-resize';
+            } else {
+                canvas.style.cursor = 'move';
+            }
+            
+            if (selectedTextBox !== hoveredText) {
+                selectedTextBox = hoveredText;
+                updateMeme();
+            }
+        } else {
+            canvas.style.cursor = 'default';
+            if (selectedTextBox) {
+                selectedTextBox = null;
+                updateMeme();
+            }
+        }
+    }
+});
+
+// Canvas mouse down handler
+canvas.addEventListener('mousedown', (e) => {
+    if (!currentImage) return;
+    
+    const pos = getCanvasMousePos(e);
+    const clickedText = getTextBoxAtPosition(pos.x, pos.y);
+    
+    if (clickedText) {
+        selectedTextBox = clickedText;
+        
+        const resizeHandle = getResizeHandleAtPosition(pos.x, pos.y, clickedText);
+        
+        if (resizeHandle) {
+            isResizing = true;
+            dragStartX = pos.x;
+            dragStartY = pos.y;
+            resizeStartSize = clickedText.size;
+        } else {
+            isDragging = true;
+            dragStartX = pos.x;
+            dragStartY = pos.y;
+        }
+        
+        updateMeme();
+    }
+});
+
+// Canvas mouse up handler
+canvas.addEventListener('mouseup', () => {
+    isDragging = false;
+    isResizing = false;
+    canvas.style.cursor = 'default';
+});
+
+// Canvas mouse leave handler
+canvas.addEventListener('mouseleave', () => {
+    isDragging = false;
+    isResizing = false;
+    canvas.style.cursor = 'default';
+});
 
 // Download functionality
 downloadBtn.addEventListener('click', () => {
