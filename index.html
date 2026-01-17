@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meme Generator</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-wrapper">
+        <header class="main-header">
+            <div class="header-content">
+                <h1>Meme Generator</h1>
+                <p>Create custom memes with ease</p>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <aside class="left-panel">
+                <div class="controls-section">
+                    <h2 class="section-title">Template Images</h2>
+                    <div class="template-gallery" id="templateGallery">
+                        <div class="template-loading">Loading templates...</div>
+                    </div>
+                </div>
+
+                <div class="controls-section">
+                    <h2 class="section-title">Upload Your Own Image</h2>
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">↑</div>
+                        <div class="upload-text">Upload Your Own Image</div>
+                        <div class="upload-hint">Click or drag and drop</div>
+                        <input type="file" id="imageInput" accept="image/*" hidden>
+                    </div>
+                </div>
+            </aside>
+
+            <aside class="right-panel">
+                <div class="controls-section">
+                    <h2 class="section-title">Add Text</h2>
+                    <div class="control-group">
+                        <label for="textContent">Text Content</label>
+                        <input type="text" id="textContent" placeholder="I use claude code, cod">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="textSize">
+                            <span>Font Size</span>
+                            <span class="value-display" id="textSizeValue">100</span>
+                        </label>
+                        <input type="range" id="textSize" min="40" max="200" value="100">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="textColor">Text Color</label>
+                        <div class="color-input-wrapper">
+                            <input type="color" id="textColor" value="#FFFFFF">
+                            <input type="text" id="textColorHex" value="#FFFFFF" class="color-hex-input" maxlength="7">
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="borderColor">Border Color</label>
+                        <div class="color-input-wrapper">
+                            <input type="color" id="borderColor" value="#000000">
+                            <input type="text" id="borderColorHex" value="#000000" class="color-hex-input" maxlength="7">
+                        </div>
+                    </div>
+
+                    <button id="addTextBtn" class="add-text-btn" disabled>
+                        Add Text to Canvas
+                    </button>
+                </div>
+
+                <div class="controls-section">
+                    <h2 class="section-title">Text Boxes</h2>
+                    <div id="textBoxesList" class="text-boxes-list">
+                        <div class="text-boxes-empty">No text boxes added yet</div>
+                    </div>
+                </div>
+
+                <div class="controls-section">
+                    <button id="downloadBtn" class="download-btn" disabled>
+                        Download Meme
+                    </button>
+                </div>
+            </aside>
+
+            <main class="canvas-area">
+                <div class="canvas-container">
+                    <canvas id="memeCanvas"></canvas>
+                    <div id="placeholder" class="placeholder">
+                        <div class="placeholder-icon">📸</div>
+                        <p>Upload an image to get started</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
