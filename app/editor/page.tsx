@@ -271,8 +271,11 @@ export default function EditorPage() {
       const memeId = id();
       const imagePath = `memes/${memeId}.png`;
       
+      // Convert Blob to File for upload
+      const file = new File([blob], `${memeId}.png`, { type: 'image/png' });
+      
       // Upload to InstantDB storage
-      await db.storage.upload(imagePath, blob);
+      await db.storage.upload(imagePath, file);
       
       // Get the uploaded file URL
       const uploadedFile = await db.storage.getDownloadUrl(imagePath);
